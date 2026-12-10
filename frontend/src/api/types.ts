@@ -16,3 +16,58 @@ export interface ClusterStatus {
   analyst: { status: string; message: string };
   checks: ClusterCheck[];
 }
+export interface ClusterNode {
+  name: string;
+  ready: boolean;
+  roles: string[];
+  capacity: Record<string, string>;
+  allocatable: Record<string, string>;
+  usage: Record<string, string> | null;
+}
+export interface PodSummary {
+  total: number;
+  running: number;
+  pending: number;
+  failed: number;
+  succeeded: number;
+  unknown: number;
+}
+export interface WarningEvent {
+  timestamp: string;
+  namespace: string;
+  reason: string;
+  message: string;
+  object_kind: string;
+  object_name: string;
+  count: number;
+}
+export interface ClusterOverview {
+  snapshot_at: string;
+  metrics_available: boolean;
+  metrics_message: string;
+  nodes: ClusterNode[];
+  pod_summary: PodSummary;
+  summary: { node_count: number; ready_nodes: number; warning_events: number };
+  recent_warning_events: WarningEvent[];
+  events_truncated: boolean;
+  pods_truncated: boolean;
+}
+export interface ClusterLogEntry {
+  timestamp: string;
+  node: string;
+  namespace: string;
+  pod: string;
+  container: string;
+  previous: boolean;
+  message: string;
+}
+export interface ClusterLogs {
+  updated_at: string;
+  node: string | null;
+  window_seconds: number;
+  tail_lines_per_container: number;
+  pods_truncated: boolean;
+  entries_truncated: boolean;
+  entries: ClusterLogEntry[];
+  errors: { pod: string; container: string; message: string }[];
+}

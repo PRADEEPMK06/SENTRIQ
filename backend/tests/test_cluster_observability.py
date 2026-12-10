@@ -1,10 +1,33 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from kubernetes.client.exceptions import ApiException
 
-from app.services.cluster import get_cluster_overview, get_live_pod_logs
+from app.services.cluster import (
+    _permission_check,
+    get_cluster_overview,
+    get_live_pod_logs,
+)
+
+
+def test_permission_check_covers_cluster_wide_node_and_pod_log_access():
+    api_client = MagicMock()
+    auth_api = MagicMock()
+    auth_api.create_self_subject_access_review.return_value = SimpleNamespace(
+        status=SimpleNamespace(allowed=True)
+    )
+
+    with patch("app.services.cluster.client.AuthorizationV1Api", return_value=auth_api):
+        allowed, _message = _permission_check(api_client)
+
+    assert allowed is True
+    attributes = [
+        call.args[0].spec.resource_attributes
+        for call in auth_api.create_self_subject_access_review.call_args_list
+    ]
+    assert {attribute.resource for attribute in attributes} == {"nodes", "pods", "events"}
+    assert all(attribute.namespace is None for attribute in attributes)
 
 
 def test_cluster_overview_returns_live_nodes_pods_warnings_and_metrics_status():
@@ -28,7 +51,7 @@ def test_cluster_overview_returns_live_nodes_pods_warnings_and_metrics_status():
         type="Warning",
         reason="BackOff",
         message="Container is restarting",
-        last_timestamp=datetime(2026, 12, 10, tzinfo=timezone.utc),
+        last_timestamp=datetime(2026, 12, 10, tzinfo=UTC),
         event_time=None,
         metadata=SimpleNamespace(creation_timestamp=None),
         involved_object=SimpleNamespace(kind="Pod", name="watchshop-web-0"),

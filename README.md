@@ -45,6 +45,16 @@ and `monitoring/loki:3100`; no port-forward is required. The Connect cluster pag
 shows the active context and actionable results for the API, read permissions,
 Prometheus, and Loki.
 
+## Live overview and audit
+
+Sign in to view the protected cluster snapshot, incidents, and pod logs. Overview
+refreshes Kubernetes node, pod, and warning-event data every 15 seconds; Audit
+refreshes recent container log tails every 10 seconds. Audit displays Kubernetes
+pod/container logs, not host OS or journald logs. CPU and memory usage is shown only
+when the cluster's Kubernetes Metrics API supplies real samples; otherwise SENTRIQ
+shows node capacity and reports that utilization is unavailable. A connected
+Kubernetes API does not imply Prometheus, Loki, or the Metrics API is installed.
+
 Remediation execution is disabled by default. Keep `EXECUTION_ENABLED=false` for
 Observe mode; enabling it also requires an explicit namespace allowlist and write
 permissions in the connected cluster. `DEMO_MODE=true` adds one clearly marked

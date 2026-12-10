@@ -145,18 +145,18 @@ def _context_name(context: str) -> str | None:
     return active.get("name") if active else None
 
 
-def _permission_check(api_client: client.ApiClient, namespace: str) -> tuple[bool, str]:
+def _permission_check(api_client: client.ApiClient) -> tuple[bool, str]:
     auth_api = client.AuthorizationV1Api(api_client)
     permissions = (
-        ("list", "nodes", "", None),
-        ("list", "pods", "", namespace),
-        ("list", "events", "", namespace),
-        ("get", "pods", "log", namespace),
+        ("list", "nodes", ""),
+        ("list", "pods", ""),
+        ("list", "events", ""),
+        ("get", "pods", "log"),
     )
     denied: list[str] = []
-    for verb, resource, subresource, permission_namespace in permissions:
+    for verb, resource, subresource in permissions:
         attributes = client.V1ResourceAttributes(
-            namespace=permission_namespace,
+            namespace=None,
             verb=verb,
             resource=resource,
             subresource=subresource or None,
@@ -168,8 +168,8 @@ def _permission_check(api_client: client.ApiClient, namespace: str) -> tuple[boo
         if not result.status or not result.status.allowed:
             denied.append(f"{verb} {resource}{('/' + subresource) if subresource else ''}")
     if denied:
-        return False, "Missing " + ", ".join(denied) + f" access for namespace {namespace}."
-    return True, f"Can list nodes and read pods, events, and pod logs in namespace {namespace}."
+        return False, "Missing cluster-wide access: " + ", ".join(denied) + "."
+    return True, "Can list nodes, pods and events, and read pod logs across namespaces."
 
 
 def _resource_values(resources: dict[str, Any] | None) -> dict[str, str]:
@@ -551,10 +551,10 @@ def _probe(settings_value: Settings, *, insecure: bool = False) -> dict[str, Any
         },
         {
             "id": "permissions",
-            "label": "Permissions (pods, events, logs)",
+            "label": "Permissions (nodes, pods, events, logs)",
             "status": "failed",
             "message": "",
-            "fix_hint": "Run scripts/make-readonly-kubeconfig for read-only collection access.",
+            "fix_hint": "Grant cluster-wide read access using scripts/make-readonly-kubeconfig.",
         },
     ]
     monitoring_checks = [
@@ -609,7 +609,7 @@ def _probe(settings_value: Settings, *, insecure: bool = False) -> dict[str, Any
             }
 
         try:
-            allowed, message = _permission_check(api_client, settings_value.kube_status_namespace)
+            allowed, message = _permission_check(api_client)
             kube_checks[1].update(
                 status="passed" if allowed else "failed",
                 message=message,

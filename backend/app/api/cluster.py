@@ -1,13 +1,16 @@
 import asyncio
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from kubernetes.client.exceptions import ApiException
 from kubernetes.config.config_exception import ConfigException
 
 from app.core.security import get_current_user
+from app.models.tables import User
 from app.services.cluster import get_cluster_overview, get_cluster_status, get_live_pod_logs
 
 router = APIRouter(prefix="/cluster", tags=["cluster"])
+CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 @router.get("/status")
@@ -17,7 +20,7 @@ async def cluster_status() -> dict[str, object]:
 
 @router.get("/overview")
 async def cluster_overview(
-    _user=Depends(get_current_user),
+    _user: CurrentUser,
 ) -> dict[str, object]:
     try:
         return await asyncio.to_thread(get_cluster_overview)
@@ -33,9 +36,9 @@ async def cluster_overview(
 
 @router.get("/logs")
 async def cluster_logs(
-    node: str | None = Query(default=None, min_length=1, max_length=253),
-    tail_lines: int = Query(default=25, ge=1, le=50),
-    _user=Depends(get_current_user),
+    _user: CurrentUser,
+    node: Annotated[str | None, Query(min_length=1, max_length=253)] = None,
+    tail_lines: Annotated[int, Query(ge=1, le=50)] = 25,
 ) -> dict[str, object]:
     try:
         return await asyncio.to_thread(get_live_pod_logs, node, tail_lines)

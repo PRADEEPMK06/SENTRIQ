@@ -11,7 +11,6 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 15
     kube_context: str = ""
-    kube_status_namespace: str = "default"
     k8s_insecure_skip_tls_verify: bool = False
     prometheus_url: str = ""
     prometheus_namespace: str = "monitoring"
