@@ -1,0 +1,189 @@
+name: sentriq
+
+services:
+  secrets-init:
+    image: alpine:3.20
+    restart: "no"
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    volumes:
+      - sentriq_secrets:/run/sentriq-secrets
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        umask 077
+        mkdir -p /run/sentriq-secrets
+        make_secret() {
+          target="$$1"
+          supplied="$$2"
+          size="$$3"
+          if [ ! -s "$$target" ]; then
+            if [ -n "$$supplied" ]; then
+              printf '%s' "$$supplied" > "$$target"
+            else
+              head -c "$$size" /dev/urandom | od -An -tx1 | tr -d ' \n' > "$$target"
+              [ "$$target" != "/run/sentriq-secrets/admin_password" ] || : > /run/sentriq-secrets/admin_password_generated
+            fi
+          fi
+          chmod 600 "$$target"
+        }
+        make_secret /run/sentriq-secrets/jwt_secret "$$JWT_SECRET" 32
+        make_secret /run/sentriq-secrets/database_password "$$DATABASE_PASSWORD" 24
+        make_secret /run/sentriq-secrets/admin_password "$$ADMIN_PASSWORD" 12
+        chmod 644 /run/sentriq-secrets/database_password
+
+  postgres:
+    image: ghcr.io/${IMAGE_OWNER:-local}/sentriq-postgres:latest
+    pull_policy: ${IMAGE_PULL_POLICY:-build}
+    build:
+      context: ./images/postgres
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sentriq
+      POSTGRES_USER: sentriq
+      POSTGRES_PASSWORD_FILE: /run/sentriq-secrets/database_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - sentriq_secrets:/run/sentriq-secrets:ro
+    depends_on:
+      secrets-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sentriq -d sentriq"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  chromadb:
+    image: ghcr.io/${IMAGE_OWNER:-local}/sentriq-chromadb:latest
+    pull_policy: ${IMAGE_PULL_POLICY:-build}
+    build:
+      context: ./images/chromadb
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      IS_PERSISTENT: "TRUE"
+      PERSIST_DIRECTORY: /chroma/chroma
+      ANONYMIZED_TELEMETRY: "FALSE"
+    volumes:
+      - chromadb_data:/chroma/chroma
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v2/heartbeat', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+
+  backend:
+    image: ghcr.io/${IMAGE_OWNER:-local}/sentriq-backend:latest
+    pull_policy: ${IMAGE_PULL_POLICY:-build}
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      KUBE_CONTEXT: ${KUBE_CONTEXT:-}
+      KUBECONFIG_HOST_PATH: /run/host-kubeconfig
+      MINIKUBE_HOST_CONFIG_DIR: ${MINIKUBE_HOST_CONFIG_DIR:-${USERPROFILE:-${HOME}}/.minikube}
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-}
+      PROMETHEUS_NAMESPACE: ${PROMETHEUS_NAMESPACE:-monitoring}
+      PROMETHEUS_SERVICE: ${PROMETHEUS_SERVICE:-prometheus}
+      PROMETHEUS_PORT: ${PROMETHEUS_PORT:-9090}
+      LOKI_URL: ${LOKI_URL:-}
+      LOKI_NAMESPACE: ${LOKI_NAMESPACE:-monitoring}
+      LOKI_SERVICE: ${LOKI_SERVICE:-loki}
+      LOKI_PORT: ${LOKI_PORT:-3100}
+      EXECUTION_ENABLED: ${EXECUTION_ENABLED:-false}
+      EXECUTION_NAMESPACE_ALLOWLIST: ${EXECUTION_NAMESPACE_ALLOWLIST:-}
+      DEMO_MODE: ${DEMO_MODE:-false}
+      K8S_INSECURE_SKIP_TLS_VERIFY: ${K8S_INSECURE_SKIP_TLS_VERIFY:-false}
+      CHROMA_URL: http://chromadb:8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - type: bind
+        source: ${KUBECONFIG_HOST_PATH:-${USERPROFILE:-${HOME}}/.kube/config}
+        target: /run/host-kubeconfig
+        read_only: true
+        bind:
+          create_host_path: true
+      - type: bind
+        source: ${MINIKUBE_HOST_CONFIG_DIR:-${USERPROFILE:-${HOME}}/.minikube}
+        target: /run/host-minikube
+        read_only: true
+        bind:
+          create_host_path: true
+      - sentriq_secrets:/run/sentriq-secrets
+      - ml_models:/app/ml/models
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      secrets-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      chromadb:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  frontend:
+    image: ghcr.io/${IMAGE_OWNER:-local}/sentriq-frontend:latest
+    pull_policy: ${IMAGE_PULL_POLICY:-build}
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  ollama:
+    image: ghcr.io/${IMAGE_OWNER:-local}/sentriq-ollama:latest
+    pull_policy: ${IMAGE_PULL_POLICY:-build}
+    build:
+      context: ./images/ollama
+      dockerfile: Dockerfile
+    profiles: ["ollama"]
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
+volumes:
+  postgres_data:
+  chromadb_data:
+  sentriq_secrets:
+  ml_models:
+  ollama_data:

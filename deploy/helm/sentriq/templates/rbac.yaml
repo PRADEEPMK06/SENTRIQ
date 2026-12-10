@@ -1,0 +1,39 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: sentriq-collector-readonly}
+rules:
+- apiGroups: ["", "apps"]
+  resources: ["pods","events","deployments","replicasets","nodes"]
+  verbs: ["get","list","watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: sentriq-collector-readonly}
+subjects:
+- kind: ServiceAccount
+  name: sentriq-collector
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: ClusterRole
+  name: sentriq-collector-readonly
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: sentriq-executor}
+rules:
+- apiGroups: ["", "apps"]
+  resources: ["pods","deployments","replicasets"]
+  verbs: ["get","list","watch","patch","update","delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: sentriq-executor}
+subjects:
+- kind: ServiceAccount
+  name: sentriq-executor
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: Role
+  name: sentriq-executor
+  apiGroup: rbac.authorization.k8s.io

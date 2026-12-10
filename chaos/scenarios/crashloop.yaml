@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Namespace
+metadata: {name: sentriq-demo}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: demo-api, namespace: sentriq-demo}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: demo-api}}
+  template:
+    metadata: {labels: {app: demo-api}}
+    spec:
+      containers:
+      - name: api
+        image: busybox
+        command: ["/bin/sh","-c","exit 1"]

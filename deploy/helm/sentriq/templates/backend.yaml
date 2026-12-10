@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: sentriq-backend}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector: {matchLabels: {app: sentriq-backend}}
+  template:
+    metadata: {labels: {app: sentriq-backend}}
+    spec:
+      serviceAccountName: sentriq-executor
+      containers:
+      - name: backend
+        image: "{{ .Values.image.backend }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        ports: [{containerPort: 8000}]
+        env:
+        - name: JWT_SECRET
+          valueFrom: {secretKeyRef: {name: sentriq-secrets, key: jwt-secret}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: sentriq-backend}
+spec:
+  selector: {app: sentriq-backend}
+  ports: [{port: 8000, targetPort: 8000}]

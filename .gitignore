@@ -1,0 +1,13 @@
+.env
+*.kubeconfig
+sentriq-readonly.kubeconfig
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+node_modules/
+frontend/dist/
+frontend/tsconfig.tsbuildinfo
+ml/models/*
+!ml/models/.gitkeep

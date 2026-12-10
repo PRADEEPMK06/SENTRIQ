@@ -1,0 +1,11 @@
+:root {
+  --base: #0B1220; --panel: #111A2E; --border: #1F2A44;
+  --text: #E6EDF7; --muted: #8EA0BF; --accent: #22D3EE;
+  --warning: #F59E0B; --critical: #F43F5E; --ok: #34D399;
+  font-family: Inter, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--base); color: var(--text); }
+button, input { font: inherit; }
+button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mono { font-family: "JetBrains Mono", monospace; }

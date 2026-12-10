@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: watchshop-nginx
+  namespace: watchshop
+  labels:
+    app: watchshop
+data:
+  default.conf: |
+    server {
+      listen 8080;
+      server_name _;
+      root /usr/share/nginx/html;
+      index index.html;
+
+      location = /healthz {
+        return 200 "ok\n";
+      }
+
+      location = /api/health {
+        return 200 '{"status":"ok"}';
+        add_header Content-Type application/json;
+      }
+
+      location / {
+        try_files $uri $uri/ =404;
+      }
+    }

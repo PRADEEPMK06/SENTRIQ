@@ -1,0 +1,14 @@
+replicaCount: 1
+image:
+  backend: sentriq/backend:latest
+  frontend: sentriq/frontend:latest
+  pullPolicy: IfNotPresent
+ingress:
+  enabled: false
+  className: nginx
+  host: sentriq.local
+  tls: false
+backend:
+  jwtSecret: change-me
+frontend:
+  replicaCount: 1
