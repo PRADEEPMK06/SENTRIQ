@@ -1,7 +1,28 @@
 export type Role = "viewer" | "engineer" | "approver";
-export interface Evidence { id: string; source: "metric" | "log" | "event"; summary: string; timestamp: string; }
+export interface Evidence { id: string; source: "metric" | "log" | "event"; summary: string; timestamp: string; excerpt?: string; }
 export interface Hypothesis { cause: string; confidence: number; evidence_ids: string[]; reasoning: string; suggested_action: string; }
-export interface Incident { id: number; title: string; severity: "low" | "medium" | "critical"; status: string; evidence: Evidence[]; hypotheses: Hypothesis[]; }
+export interface Incident {
+  id: number;
+  title: string;
+  severity: "low" | "medium" | "critical";
+  status: string;
+  evidence: Evidence[];
+  hypotheses: Hypothesis[];
+  namespace?: string;
+  workload?: string;
+  summary?: string | null;
+  occurrence_count?: number;
+  last_seen?: string | null;
+}
+export interface ScanResult {
+  started_at: string;
+  finished_at: string | null;
+  pods_scanned: number;
+  created: number[];
+  updated: number[];
+  recovered: number[];
+  error: string;
+}
 export interface ClusterCheck {
   id: "kubernetes_api" | "permissions" | "prometheus" | "loki";
   label: string;

@@ -9,12 +9,26 @@ jobs:
       with: {python-version: "3.11"}
     - uses: actions/setup-node@v4
       with: {node-version: "20"}
-    - run: pip install ruff pytest pytest-asyncio -e backend
+    - run: pip install -e 'backend[test]'
     - run: ruff check backend/app backend/tests
-    - run: pytest backend/tests
-    - run: npm install --prefix frontend
+      working-directory: backend
+    - run: pytest
+      working-directory: backend
+    - run: npm ci --prefix frontend
     - run: npm test --prefix frontend
     - run: npm run build --prefix frontend
     - run: docker build -t sentriq/backend backend
     - run: docker build -t sentriq/frontend frontend
     - run: helm lint deploy/helm/sentriq
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: hashicorp/setup-terraform@v3
+      with: {terraform_version: "1.10.5"}
+    - run: terraform fmt -check -recursive
+      working-directory: deploy/terraform
+    - run: terraform init -backend=false -input=false
+      working-directory: deploy/terraform
+    - run: terraform validate
+      working-directory: deploy/terraform

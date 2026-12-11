@@ -42,3 +42,5 @@ asyncio_default_fixture_loop_scope = "function"
 where = ["."]
 include = ["app*"]
 exclude = ["tests*"]
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Security", "app.core.security.require_role"]

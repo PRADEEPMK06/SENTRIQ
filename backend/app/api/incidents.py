@@ -17,7 +17,19 @@ async def list_incidents(
     _user=Depends(get_current_user),
 ) -> list[dict[str, object]]:
     rows = (await db.execute(select(Incident).order_by(Incident.id.desc()))).scalars().all()
-    return [{"id": r.id, "title": r.title, "severity": r.severity, "status": r.status} for r in rows]
+    return [
+        {
+            "id": r.id,
+            "title": r.title,
+            "severity": r.severity,
+            "status": r.status,
+            "namespace": r.namespace,
+            "workload": r.workload,
+            "occurrence_count": r.occurrence_count,
+            "last_seen": r.last_seen.isoformat() if r.last_seen else None,
+        }
+        for r in rows
+    ]
 
 
 @router.get("/{incident_id}")
@@ -44,12 +56,29 @@ async def incident_detail(
         "title": row.title,
         "status": row.status,
         "severity": row.severity,
+        "namespace": row.namespace,
+        "workload": row.workload,
+        "summary": row.summary,
+        "occurrence_count": row.occurrence_count,
+        "last_seen": row.last_seen.isoformat() if row.last_seen else None,
         "evidence": [
-            {"id": e.evidence_id, "source": e.source, "summary": e.summary, "timestamp": e.timestamp.isoformat()}
-            for e in row.evidence
+            {
+                "id": e.evidence_id,
+                "source": e.source,
+                "summary": e.summary,
+                "excerpt": e.raw_excerpt,
+                "timestamp": e.timestamp.isoformat(),
+            }
+            for e in sorted(row.evidence, key=lambda item: item.timestamp)
         ],
         "hypotheses": [
-            {"cause": h.cause, "confidence": h.confidence, "evidence_ids": h.evidence_ids}
-            for h in row.hypotheses
+            {
+                "cause": h.cause,
+                "confidence": h.confidence,
+                "evidence_ids": h.evidence_ids,
+                "reasoning": h.reasoning,
+                "suggested_action": h.suggested_action,
+            }
+            for h in sorted(row.hypotheses, key=lambda item: -item.confidence)
         ],
     }

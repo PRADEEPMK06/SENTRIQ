@@ -1,6 +1,6 @@
 import hashlib
-from dataclasses import dataclass, asdict
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Literal
 
 
@@ -16,12 +16,13 @@ class EvidenceItem:
 
 def build_bundle(
     metrics: dict[str, list[object]],
-    logs: list[str],
+    logs: list[str] | list[tuple[datetime, str]],
     events: list[dict[str, object]],
     window_start: datetime,
     window_end: datetime,
 ) -> list[EvidenceItem]:
-    del window_start, window_end
+    del window_start
+    fallback = window_end or datetime.now(UTC)
     items: list[EvidenceItem] = []
 
     def add(source: Literal["metric", "log", "event"], timestamp: datetime, summary: str, excerpt: str) -> None:
@@ -31,12 +32,13 @@ def build_bundle(
 
     for name, series in metrics.items():
         summary = f"{name} series for workload"
-        add("metric", datetime.now(), summary, repr(series))
-    for line in logs:
-        add("log", datetime.now(), "Redacted workload log", line)
+        add("metric", fallback, summary, repr(series))
+    for entry in logs:
+        stamp, text = entry if isinstance(entry, tuple) else (fallback, entry)
+        add("log", stamp, "Redacted workload log", text)
     for event in events:
         timestamp = event.get("timestamp")
         if not isinstance(timestamp, datetime):
-            timestamp = datetime.now()
+            timestamp = fallback
         add("event", timestamp, str(event.get("reason", "Kubernetes event")), str(event))
     return items

@@ -35,6 +35,20 @@ class Settings(BaseSettings):
     verification_wait_seconds: int = 120
     allowed_namespaces: str = "default,demo"
     admin_password: str = ""
+    scan_enabled: bool = True
+    scan_interval_seconds: int = 30
+    scan_namespaces: str = ""
+    scan_exclude_namespaces: str = "kube-system,kube-public,kube-node-lease,sentriq-system"
+    scan_max_pods: int = 100
+    scan_log_tail_lines: int = 300
+    scan_log_max_bytes: int = 65536
+    scan_recovery_scans: int = 3
+    scan_llm_enrichment: bool = False
+    cors_origins: str = "http://localhost:5173"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
     @property
     def execution_namespaces(self) -> set[str]:

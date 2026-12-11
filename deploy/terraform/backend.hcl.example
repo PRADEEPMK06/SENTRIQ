@@ -1,0 +1,6 @@
+# Written for you by scripts/aws-bootstrap.sh; copy to backend.hcl (gitignored).
+bucket       = "sentriq-tfstate-<account-id>-<region>"
+key          = "sentriq/dev/terraform.tfstate"
+region       = "ap-south-1"
+use_lockfile = true
+encrypt      = true

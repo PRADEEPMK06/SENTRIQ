@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
 import { clusterOverview, clusterStatus, listIncidents } from "../api/client";
 import { Overview } from "./Overview";
@@ -8,6 +9,7 @@ vi.mock("../api/client", () => ({
   clusterOverview: vi.fn(),
   clusterStatus: vi.fn(),
   listIncidents: vi.fn(),
+  runScan: vi.fn(),
 }));
 
 test("shows live cluster health, warning events, incidents, and metrics availability", async () => {
@@ -53,12 +55,12 @@ test("shows live cluster health, warning events, incidents, and metrics availabi
   ]);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
-  render(<QueryClientProvider client={queryClient}><Overview /></QueryClientProvider>);
+  render(<MemoryRouter><QueryClientProvider client={queryClient}><Overview /></QueryClientProvider></MemoryRouter>);
 
   expect(await screen.findByRole("heading", { name: "Cluster overview" })).toBeInTheDocument();
-  expect(screen.getByText("1 / 1")).toBeInTheDocument();
+  expect(await screen.findByText("1 / 1")).toBeInTheDocument();
   expect(screen.getByText("2 / 3")).toBeInTheDocument();
-  expect(screen.getByText("Metrics API unavailable.")).toBeInTheDocument();
-  expect(screen.getByText("Container is restarting")).toBeInTheDocument();
-  expect(screen.getByText("OOMKilled")).toBeInTheDocument();
+  expect(screen.getByText(/Metrics API unavailable\./)).toBeInTheDocument();
+  expect(screen.getAllByText("Container is restarting").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("OOMKilled").length).toBeGreaterThan(0);
 });

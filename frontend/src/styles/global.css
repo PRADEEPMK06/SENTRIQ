@@ -216,3 +216,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .warning-row { grid-template-columns: 1fr; gap: 6px; }
   .log-toolbar { flex-direction: column; }
 }
+
+.evidence-excerpt { margin: 4px 0 0; padding: 6px 8px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; font-size: 0.8rem; border-radius: 6px; background: rgba(0, 0, 0, 0.25); }
+.incident-summary { max-width: 70ch; }

@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { apiErrorMessage, clusterOverview, clusterStatus, listIncidents } from "../api/client";
+import { apiErrorMessage, clusterOverview, clusterStatus, listIncidents, runScan } from "../api/client";
 import { PodPhaseChart, WarningBreakdown } from "../components/OperationalCharts";
 import type { ClusterNode, WarningEvent } from "../api/types";
 
@@ -47,6 +47,8 @@ export function Overview() {
     refetchInterval: 15000,
   });
   const incidents = useQuery({ queryKey: ["incidents"], queryFn: listIncidents, refetchInterval: 15000 });
+  const queryClient = useQueryClient();
+  const scan = useMutation({ mutationFn: runScan, onSuccess: () => queryClient.invalidateQueries({ queryKey: ["incidents"] }) });
   if (cluster.data && !cluster.data.connected && !incidents.data?.length) {
     return (
       <main className="dashboard">
@@ -66,7 +68,7 @@ export function Overview() {
 
   const snapshot = overview.data;
   const incidentList = incidents.data ?? [];
-  const openIncidents = incidentList.filter((incident) => !["resolved", "closed"].includes(incident.status.toLowerCase()));
+  const openIncidents = incidentList.filter((incident) => !["resolved", "closed", "recovered"].includes(incident.status.toLowerCase()));
   const warningEvents = snapshot?.recent_warning_events ?? [];
   const telemetryChecks = cluster.data?.checks.filter((check) => check.id === "prometheus" || check.id === "loki") ?? [];
   const unavailableTelemetry = telemetryChecks.filter((check) => check.status === "failed");
@@ -126,7 +128,9 @@ export function Overview() {
       </>}
 
       <section className="dashboard-section">
-        <div className="section-heading"><div><p className="eyebrow">SENTRIQ</p><h2>Recent incidents</h2></div><span className="chart-caption">{openIncidents.length} open</span></div>
+        <div className="section-heading"><div><p className="eyebrow">SENTRIQ</p><h2>Recent incidents</h2></div><span className="chart-caption">{openIncidents.length} open</span><button type="button" onClick={() => scan.mutate()} disabled={scan.isPending}>{scan.isPending ? "Scanning…" : "Scan now"}</button></div>
+        {scan.isError && <p role="alert">{apiErrorMessage(scan.error, "Scan failed.")}</p>}
+        {scan.data && <p className="muted">Scanned {scan.data.pods_scanned} pods: {scan.data.created.length} new, {scan.data.updated.length} updated, {scan.data.recovered.length} recovered.{scan.data.error ? ` Collector error: ${scan.data.error}` : ""}</p>}
         {incidents.isError && <p role="alert">{apiErrorMessage(incidents.error, "Unable to load incidents.")} <Link to="/login">Sign in</Link></p>}
         {incidents.isLoading && <p>Loading incidents…</p>}
         {!incidents.isLoading && !incidents.isError && incidentList.length === 0 && <p className="empty-state">No incidents detected. Incident findings will appear here when cluster evidence indicates an abnormal condition.</p>}
@@ -134,7 +138,7 @@ export function Overview() {
           <article className="incident-row" key={item.id}>
             <span className={`severity ${item.severity}`}>{item.severity}</span>
             {item.title.startsWith("[DEMO]") && <span className="demo-badge">DEMO DATA</span>}
-            <div><h3>{item.title}</h3><p className="muted">{item.status}</p></div>
+            <div><h3>{item.title}</h3><p className="muted">{item.status}{item.namespace ? ` · ${item.namespace}` : ""}{item.occurrence_count && item.occurrence_count > 1 ? ` · seen ${item.occurrence_count}×` : ""}</p></div>
             <Link to={`/incidents/${item.id}`}>Open incident</Link>
           </article>
         ))}

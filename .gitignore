@@ -11,3 +11,10 @@ frontend/dist/
 frontend/tsconfig.tsbuildinfo
 ml/models/*
 !ml/models/.gitkeep
+
+# Terraform
+deploy/terraform/.terraform/
+deploy/terraform/*.tfstate*
+deploy/terraform/tfplan
+deploy/terraform/terraform.tfvars
+deploy/terraform/backend.hcl

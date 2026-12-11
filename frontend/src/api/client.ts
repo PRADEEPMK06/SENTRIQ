@@ -1,4 +1,4 @@
-import type { ClusterLogs, ClusterOverview, ClusterStatus, Incident, Role } from "./types";
+import type { ClusterLogs, ClusterOverview, ClusterStatus, Incident, Role, ScanResult } from "./types";
 
 const API = "/api/v1";
 export function token(): string | null { return localStorage.getItem("sentriq_token"); }
@@ -53,3 +53,4 @@ export const clusterLogs = (node?: string, tailLines = 25) => {
 };
 export const listIncidents = () => request<Incident[]>("/incidents");
 export const incidentDetail = (id: number) => request<Incident>(`/incidents/${id}`);
+export const runScan = () => request<ScanResult>("/scans/run", { method: "POST" });

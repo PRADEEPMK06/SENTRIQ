@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 import bcrypt
@@ -24,7 +24,7 @@ def verify_password(password: str, hashed: str) -> bool:
 
 
 def create_access_token(user: User) -> str:
-    expiry = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_minutes)
+    expiry = datetime.now(UTC) + timedelta(minutes=settings.access_token_minutes)
     return jwt.encode(
         {"sub": str(user.id), "role": user.role, "exp": expiry},
         settings.jwt_secret,
